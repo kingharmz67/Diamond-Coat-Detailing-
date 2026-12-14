@@ -1,6 +1,8 @@
-// The spinning car in the hero. A still render (images/car-hero-poster.*) shows first and stays
-// for anyone with reduced motion, data saver on, or no WebGL. Model: "Car Concept" by Eric Chadwick,
-// CC BY 4.0 (Khronos glTF Sample Assets), repainted in Diamond Coat blue, plate and emblem removed.
+// The car in the hero: a real sports car turning on a lit stand, with Jack's jobs pinned to the parts
+// he works on. A still render (images/car-hero-poster.*) shows first and stays for anyone with reduced
+// motion, data saver on, or no WebGL.
+// Model: "Ferrari 458 Italia" by vicent091036, CC BY 4.0 (as shipped with the three.js examples),
+// badges removed and repainted in Diamond Coat blue at load. Its baked floor shadow is models/car-shadow.png.
 import * as THREE from './vendor/three/three.module.min.js';
 import { GLTFLoader } from './vendor/three/GLTFLoader.min.js';
 import { RoomEnvironment } from './vendor/three/RoomEnvironment.min.js';
@@ -26,7 +28,7 @@ function start() {
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.0;
   const canvas = renderer.domElement;
   canvas.className = 'car__canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -35,60 +37,81 @@ function start() {
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.9;
+  scene.environmentIntensity = 1.0;
 
-  const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
 
   // Lights: a cool key from above-front, and an ice-blue rim from behind that traces the roofline.
-  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3, 6, 5); scene.add(key);
-  const rim = new THREE.DirectionalLight(0x61a3cd, 3.2); rim.position.set(-4, 3, -6); scene.add(rim);
-  const fill = new THREE.HemisphereLight(0xc9ccd1, 0x0b1627, 0.6); scene.add(fill);
+  const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 6, 5); scene.add(key);
+  const rim = new THREE.DirectionalLight(0x61a3cd, 3.0); rim.position.set(-4, 3, -6); scene.add(rim);
+  scene.add(new THREE.HemisphereLight(0xc9ccd1, 0x0b1627, 0.4));
 
-  // The stand: a navy disc that fades out at its edge, ringed by a thin ice line, plus a soft contact shadow.
-  const R = 2.25;
+  // The stand: a navy disc that fades out at its edge, ringed by a thin ice line.
+  const R = 2.3, HALO = 0.16;
   const stand = new THREE.Group(); scene.add(stand);
   const discTex = radialTexture([[0, 'rgba(30,52,84,1)'], [0.55, 'rgba(19,35,60,1)'], [0.96, 'rgba(13,26,46,1)'], [1, 'rgba(13,26,46,0)']]);
-  const disc = new THREE.Mesh(
-    new THREE.CircleGeometry(R, 128),
-    new THREE.MeshBasicMaterial({ map: discTex, transparent: true }) // unlit, so it matches the page's navy exactly
-  );
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 128), new THREE.MeshBasicMaterial({ map: discTex, transparent: true }));
   disc.rotation.x = -Math.PI / 2; disc.position.y = -0.004; stand.add(disc);
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(R - 0.03, R, 160),
-    new THREE.MeshBasicMaterial({ color: 0xa9d2ee, transparent: true, opacity: 1, depthWrite: false })
-  );
+  const ring = new THREE.Mesh(new THREE.RingGeometry(R - 0.03, R, 160), new THREE.MeshBasicMaterial({ color: 0xa9d2ee, transparent: true, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.001; stand.add(ring);
-  const halo = new THREE.Mesh( // a faint wider ring, so the edge glows rather than just sits there
-    new THREE.RingGeometry(R, R + 0.14, 160),
-    new THREE.MeshBasicMaterial({ map: ringFade(R / (R + 0.14)), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  const halo = new THREE.Mesh(
+    new THREE.RingGeometry(R, R + HALO, 160),
+    new THREE.MeshBasicMaterial({ map: ringFade(R / (R + HALO)), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
   );
   halo.rotation.x = -Math.PI / 2; halo.position.y = 0.0005; stand.add(halo);
-  const shadowTex = radialTexture([[0, 'rgba(0,0,0,0.9)'], [0.55, 'rgba(0,0,0,0.5)'], [1, 'rgba(0,0,0,0)']]);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.003;
 
   const pivot = new THREE.Group(); scene.add(pivot);
-  pivot.add(shadow);
 
-  // Size and frame
+  // ---- Framing: fit the stand and the turning car tightly into whatever shape the stage is ----
+  const look = new THREE.Vector3(0, 0.3, 0);
+  const ELEV = THREE.MathUtils.degToRad(10);
+  let carTop = 1.2, carRadius = 2.1;
+  const fitPts = [];
+  function buildFitPoints() {
+    fitPts.length = 0;
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      fitPts.push(new THREE.Vector3(Math.cos(a) * R * 0.94, 0, Math.sin(a) * R * 0.94));
+      fitPts.push(new THREE.Vector3(Math.cos(a) * carRadius * 0.82, carTop, Math.sin(a) * carRadius * 0.82));
+    }
+  }
+  buildFitPoints();
+  const tmp = new THREE.Vector3();
+  function placeCamera(d) {
+    camera.position.set(0, look.y + Math.sin(ELEV) * d, Math.cos(ELEV) * d);
+    camera.lookAt(look);
+    camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+  }
+  function fit() {
+    let d = 9;
+    look.set(0, carTop * 0.32, 0);
+    for (let k = 0; k < 6; k++) {
+      placeCamera(d);
+      let xMax = 0, yMin = 1e9, yMax = -1e9;
+      fitPts.forEach((p) => { tmp.copy(p).project(camera); xMax = Math.max(xMax, Math.abs(tmp.x)); yMin = Math.min(yMin, tmp.y); yMax = Math.max(yMax, tmp.y); });
+      const need = Math.max(xMax, (yMax - yMin) / 2) / 0.97;
+      // shift the aim so the picture sits centred top to bottom
+      const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * d;
+      look.y += ((yMax + yMin) / 2) * halfH * 0.9;
+      d *= need;
+    }
+    placeCamera(d);
+  }
+
   function size() {
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w < 600 ? 1.5 : 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // Pull the camera back on narrow stages so the whole car always fits.
-    const dist = camera.aspect < 1.1 ? 9.4 : 7.3;
-    camera.position.set(0, dist * 0.29, dist);
-    camera.lookAt(0, 0.2, 0);
-    camera.updateProjectionMatrix();
+    fit();
     render();
   }
   new ResizeObserver(size).observe(stage);
 
-  // Spin: auto-rotates; drag flicks it round, then it eases back to its own pace.
-  const BASE = 0.32; // radians per second
-  let angle = posterMode ? 0.75 : -1.1, speed = posterMode ? 0 : 3.2, paused = false;
+  // ---- Spin: auto-rotates; drag flicks it round, then it eases back to its own pace ----
+  const BASE = 0.3; // radians per second
+  let angle = posterMode ? -2.55 : -1.3, speed = posterMode ? 0 : 3.0, paused = false;
   let dragging = false, lastX = 0, lastT = 0, dragVel = 0;
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -120,7 +143,6 @@ function start() {
   let onScreen = true, raf = 0, prev = 0;
   new IntersectionObserver((en) => { onScreen = en[0].isIntersecting; wake(); }, { rootMargin: '80px' }).observe(stage);
   document.addEventListener('visibilitychange', wake);
-  // If reduced motion is switched on while the page is open, stop at once.
   still.addEventListener('change', (e) => { if (e.matches) { paused = true; speed = 0; if (toggle) toggle.setAttribute('aria-pressed', 'true'); } });
 
   function wake() { if (!raf && onScreen && !document.hidden && !posterMode) { prev = performance.now(); raf = requestAnimationFrame(tick); } }
@@ -136,24 +158,95 @@ function start() {
     const moving = dragging || Math.abs(speed - target) > 0.002 || target !== 0;
     if (moving && onScreen && !document.hidden) raf = requestAnimationFrame(tick);
   }
-  function render() { pivot.rotation.y = angle; renderer.render(scene, camera); }
+  function render() {
+    pivot.rotation.y = angle;
+    renderer.render(scene, camera);
+    placeHotspots();
+  }
 
-  // Load the car
+  // ---- Hotspots: what Jack does, pinned to the part of the car it's for. They fade as the part turns away. ----
+  // Decorative (aria-hidden): the same jobs are listed in full further down the page.
+  const HOTS = [
+    { text: 'Machine polish', at: 'bonnet', n: [0, 0.55, -0.84] },
+    { text: 'Hand wash, wheels too', at: 'wheel', n: [-1, 0, 0] },
+    { text: 'Interior vacuum & shampoo', at: 'cabin', n: [0.9, 0.45, 0] },
+    { text: 'Clay bar & hand wax', at: 'rear', n: [0, 0.6, 0.8] },
+  ];
+  const layer = document.createElement('div');
+  layer.className = 'hots'; layer.setAttribute('aria-hidden', 'true');
+  HOTS.forEach((h) => {
+    h.el = document.createElement('span'); h.el.className = 'hot';
+    h.el.innerHTML = '<span class="hot__dot"></span><span class="hot__label"></span>';
+    h.el.lastChild.textContent = h.text;
+    h.normal = new THREE.Vector3().fromArray(h.n).normalize();
+    layer.appendChild(h.el);
+  });
+  const wn = new THREE.Vector3(), wp = new THREE.Vector3(), toCam = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  let hotsReady = false;
+  function placeHotspots() {
+    if (!hotsReady) return;
+    const w = stage.clientWidth, h = stage.clientHeight;
+    HOTS.forEach((hs) => {
+      if (!hs.point) { hs.el.style.opacity = '0'; return; }
+      wp.copy(hs.point).applyAxisAngle(Y, angle);
+      wn.copy(hs.normal).applyAxisAngle(Y, angle);
+      toCam.copy(camera.position).sub(wp).normalize();
+      const f = wn.dot(toCam);
+      const o = Math.max(0, Math.min(1, (f - 0.12) / 0.3));
+      wp.project(camera);
+      const x = (wp.x + 1) / 2 * w, y = (1 - wp.y) / 2 * h;
+      hs.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
+      hs.el.style.opacity = o.toFixed(3);
+      hs.el.classList.toggle('is-flip', x > w * 0.62); // labels near the right edge open to the left
+    });
+  }
+
+  // ---- Load the car ----
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   loader.load('models/car.glb', (gltf) => {
     const car = gltf.scene;
-    const box = new THREE.Box3().setFromObject(car, true); // precise: compressed meshes give loose boxes otherwise
+    paint(car);
+
+    // Normalise: 4 units nose to tail, centred on the stand, wheels on the floor.
+    const box = new THREE.Box3().setFromObject(car, true);
+    const s = box.getSize(new THREE.Vector3());
+    const scale = 4.0 / Math.max(s.x, s.z);
+    const holder = new THREE.Group();
+    holder.add(car);
+    holder.scale.setScalar(scale);
     const c = box.getCenter(new THREE.Vector3());
     car.position.set(-c.x, -box.min.y, -c.z);
-    pivot.add(car);
-    const s = box.getSize(new THREE.Vector3());
-    shadow.scale.set(s.x * 1.25, s.z * 1.15, 1);
-    car.traverse((o) => {
-      if (o.isMesh && o.material && /Paint/.test(o.material.name)) {
-        o.material.envMapIntensity = 1.25;
-      }
-    });
+
+    // the baked floor shadow from the model's own files
+    const ao = new THREE.TextureLoader().load('models/car-shadow.png', () => render());
+    ao.colorSpace = THREE.SRGBColorSpace;
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.655 * 4, 1.3 * 4),
+      new THREE.MeshBasicMaterial({ map: ao, blending: THREE.MultiplyBlending, toneMapped: false, transparent: true, premultipliedAlpha: true, depthWrite: false })
+    );
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = box.min.y + 0.002; shadow.renderOrder = 2;
+    car.add(shadow);
+
+    pivot.add(holder);
+    carTop = s.y * scale; carRadius = Math.hypot(s.x, s.z) * scale / 2;
+    buildFitPoints();
+
+    // find each hotspot's spot on the body by casting rays at the car
+    pivot.rotation.y = 0; pivot.updateMatrixWorld(true);
+    const body = [];
+    car.traverse((o) => { if (o.isMesh && o !== shadow) body.push(o); });
+    const ray = new THREE.Raycaster();
+    const L = 4.0, W = s.x * scale, H = carTop;
+    const hit = (from, dir) => { ray.set(from, dir.normalize()); const r = ray.intersectObjects(body, false)[0]; return r ? r.point.clone() : null; };
+    const down = new THREE.Vector3(0, -1, 0);
+    HOTS[0].point = hit(new THREE.Vector3(0, H + 2, -L * 0.36), down.clone());
+    const wheel = car.getObjectByName('wheel_fl');
+    if (wheel) { const wpos = new THREE.Vector3(); wheel.getWorldPosition(wpos); HOTS[1].point = hit(new THREE.Vector3(-W - 2, wpos.y, wpos.z), new THREE.Vector3(1, 0, 0)); }
+    HOTS[2].point = hit(new THREE.Vector3(W + 2, H * 0.78, L * 0.02), new THREE.Vector3(-1, 0, 0));
+    HOTS[3].point = hit(new THREE.Vector3(0, H + 2, L * 0.4), down.clone());
+    if (!posterMode) { stage.appendChild(layer); hotsReady = true; }
+
     size();
     stage.classList.add('is-live');
     if (toggle) toggle.hidden = false;
@@ -162,8 +255,39 @@ function start() {
   }, undefined, () => { canvas.remove(); });
 }
 
+// The model's own materials are flat placeholders; set real paint, chrome, glass and rubber by name.
+function paint(car) {
+  const bodyPaint = new THREE.MeshPhysicalMaterial({ name: 'Body_Color', color: 0x1a5a9c, metalness: 0.9, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.03 });
+  const bright = new THREE.MeshStandardMaterial({ color: 0xe8ecf0, metalness: 1, roughness: 0.22 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x050b14, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.7, envMapIntensity: 1.2 });
+  const set = (m, props) => { Object.assign(m, props); m.needsUpdate = true; };
+  car.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const name = o.material.name;
+    if (name === 'Body_Color') { o.material = bodyPaint; return; }
+    if (o.name === 'trim' || /^rim_/.test(o.name)) { o.material = bright; return; }
+    if (name === 'Glass_Gray') { o.material = glass; return; }
+    const m = o.material;
+    switch (name) {
+      case 'metal_chrome': set(m, { metalness: 1, roughness: 0.06 }); break;
+      case 'metal_gray': set(m, { metalness: 1, roughness: 0.32 }); m.color.set(0xa8b0ba); break;
+      case 'Tires': set(m, { metalness: 0, roughness: 0.92 }); m.color.set(0x121314); break;
+      case 'Projector_Glass': set(m, { metalness: 0.2, roughness: 0.05 }); m.color.set(0xdfe8f0); break;
+      case 'Taillight_Glass': set(m, { metalness: 0.1, roughness: 0.15 }); break;
+      case 'Turn_Signal_LED': set(m, { metalness: 0, roughness: 0.3 }); break;
+      case 'Carpet': set(m, { metalness: 0, roughness: 1 }); m.color.set(0x1c1e22); break;
+      case '_0098_DodgerBlue': set(m, { metalness: 0, roughness: 0.6 }); m.color.set(0x1c1f24); break;
+      case 'Interior_light': set(m, { metalness: 0, roughness: 0.7 }); m.color.set(0x2a2e34); break;
+      case 'Interior_dark': set(m, { metalness: 0, roughness: 0.7 }); m.color.set(0x141619); break;
+      case 'Leather': set(m, { metalness: 0, roughness: 0.55 }); m.color.set(0x1c1f23); break;
+      case 'plastic_gray': set(m, { metalness: 0, roughness: 0.6 }); m.color.set(0x24272b); break;
+      default: set(m, { metalness: 0, roughness: 0.65 });
+    }
+  });
+}
+
 // The halo's texture. Ring UVs are planar (centre 0.5, outer edge 1.0), so the gradient runs from the
-// stand's edge (inner/outer = R / (R + 0.22)) out to nothing.
+// stand's edge (inner/outer) out to nothing.
 function ringFade(inner) {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');
