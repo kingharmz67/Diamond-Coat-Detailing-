@@ -47,11 +47,11 @@
         <ul>
           <li><a href="index.html">Home</a></li>
           <li><a href="services.html">Services</a></li>
-          <li><a href="work.html" aria-current="page">Work</a></li>
+          <li><a href="work.html" aria-current="page">Work<span class="nav-pill" aria-hidden="true"></span></a></li>
         </ul>
       </nav>
       <a class="btn btn--primary header-cta" href="sms:+61480253451" data-sms><span class="btn__label">Text Jack</span><span class="btn__num">&nbsp;— 0480 253 451</span></a>
-      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><span class="nav-toggle__bars" aria-hidden="true"><span></span></span><span class="nav-toggle__text">Menu</span></button>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><span class="nav-toggle__bars" aria-hidden="true"><span></span></span><span class="nav-toggle__text">Menu</span></button>
     </div>
   </header>
 
@@ -97,9 +97,19 @@
         <div class="section-head">
           <h2 id="gallery-title">The gallery</h2>
         </div>
-        <!-- PHOTOS: stand-ins (see images/image-sources.json). Replace with Jack's own job photos. -->
-        <ul class="gallery">
-          <li>
+        <div class="gallery-filter">
+          <div class="switch__track" role="group" aria-label="Show photos of" data-filter-group>
+            <span class="switch__thumb" aria-hidden="true"></span>
+            <button class="switch__tab" type="button" data-filter="all" aria-pressed="true">All</button>
+            <button class="switch__tab" type="button" data-filter="exterior" aria-pressed="false">Exterior</button>
+            <button class="switch__tab" type="button" data-filter="interior" aria-pressed="false">Interior</button>
+            <button class="switch__tab" type="button" data-filter="polish" aria-pressed="false">Polish</button>
+          </div>
+          <p class="visually-hidden" id="filter-status" aria-live="polite"></p>
+        </div>
+        <!-- PHOTOS: stand-ins (see images/image-sources.json). Replace with Jack's own job photos; keep data-cat = exterior | interior | polish. -->
+        <ul class="gallery" data-stagger>
+          <li data-cat="polish">
             <button class="gallery__btn" type="button" data-lightbox data-full="images/gloved-hand-buffing-dark-bonnet-microfibre.webp" data-w="1280" data-h="854" aria-label="View larger: A gloved hand buffing the bonnet of a dark car with a green microfibre cloth">
               <picture>
                 <source srcset="images/gloved-hand-buffing-dark-bonnet-microfibre.webp" type="image/webp">
@@ -107,7 +117,7 @@
               </picture>
             </button>
           </li>
-          <li>
+          <li data-cat="interior">
             <button class="gallery__btn" type="button" data-lightbox data-full="images/ute-cabin-fabric-seats-after-vacuum.webp" data-w="1280" data-h="960" aria-label="View larger: Clean cabin of an older ute: grey fabric seats, vacuumed carpet and wiped dash">
               <picture>
                 <source srcset="images/ute-cabin-fabric-seats-after-vacuum.webp" type="image/webp">
@@ -115,7 +125,7 @@
               </picture>
             </button>
           </li>
-          <li>
+          <li data-cat="exterior">
             <button class="gallery__btn" type="button" data-lightbox data-full="images/hand-washing-dark-sedan-with-sponge.webp" data-w="800" data-h="600" aria-label="View larger: A soapy sponge being worked over the front of a dark sedan covered in suds">
               <picture>
                 <source srcset="images/hand-washing-dark-sedan-with-sponge.webp" type="image/webp">
@@ -123,7 +133,7 @@
               </picture>
             </button>
           </li>
-          <li>
+          <li data-cat="polish">
             <button class="gallery__btn" type="button" data-lightbox data-full="images/dual-action-polisher-on-dark-paint.webp" data-w="1000" data-h="1250" aria-label="View larger: Two hands guiding a machine polisher with a foam pad across dark paint">
               <picture>
                 <source srcset="images/dual-action-polisher-on-dark-paint.webp" type="image/webp">
@@ -131,7 +141,7 @@
               </picture>
             </button>
           </li>
-          <li>
+          <li data-cat="exterior">
             <button class="gallery__btn" type="button" data-lightbox data-full="images/pressure-washing-convertible-on-wash-bay.webp" data-w="1280" data-h="1024" aria-label="View larger: A man pressure-rinsing the rear of a dark convertible on a concrete wash bay">
               <picture>
                 <source srcset="images/pressure-washing-convertible-on-wash-bay.webp" type="image/webp">
@@ -139,7 +149,7 @@
               </picture>
             </button>
           </li>
-          <li>
+          <li data-cat="interior">
             <button class="gallery__btn" type="button" data-lightbox data-full="images/wiping-down-leather-back-seat.webp" data-w="680" data-h="720" aria-label="View larger: A hand wiping the black leather seat back and centre console with a blue cloth">
               <picture>
                 <source srcset="images/wiping-down-leather-back-seat.webp" type="image/webp">
@@ -147,7 +157,7 @@
               </picture>
             </button>
           </li>
-          <li>
+          <li data-cat="exterior">
             <button class="gallery__btn" type="button" data-lightbox data-full="images/blue-hatchback-rinse-in-driveway.webp" data-w="1280" data-h="854" aria-label="View larger: A blue hatchback being rinsed with a pressure-washer wand in a home driveway">
               <picture>
                 <source srcset="images/blue-hatchback-rinse-in-driveway.webp" type="image/webp">
@@ -155,7 +165,7 @@
               </picture>
             </button>
           </li>
-          <li>
+          <li data-cat="interior">
             <button class="gallery__btn" type="button" data-lightbox data-full="images/hand-spraying-cleaner-on-dashboard.webp" data-w="1000" data-h="1250" aria-label="View larger: A hand spraying interior cleaner over a steering wheel and instrument cluster">
               <picture>
                 <source srcset="images/hand-spraying-cleaner-on-dashboard.webp" type="image/webp">
@@ -183,12 +193,19 @@
 
     <section class="section section--white cta" aria-labelledby="cta-title">
       <div class="wrap" data-reveal>
-        <h2 id="cta-title">Not sure which one? Text Jack a photo.</h2>
-        <div class="btn-row">
-          <a class="btn btn--primary" href="sms:+61480253451" data-sms data-note="cta-note"><span class="btn__label">Text Jack</span></a>
-          <a class="btn btn--secondary" href="tel:+61480253451">Call 0480 253 451</a>
+        <div class="cta__panel on-dark">
+          <div>
+            <h2 id="cta-title">Not sure which one? Text Jack a photo.</h2>
+            <p class="cta__lede">He’ll tell you what he’d do with it and what it’ll cost.</p>
+          </div>
+          <div>
+            <div class="btn-row">
+              <a class="btn btn--primary" href="sms:+61480253451" data-sms data-note="cta-note"><span class="btn__label">Text Jack</span></a>
+              <a class="btn btn--secondary" href="tel:+61480253451">Call 0480 253 451</a>
+            </div>
+            <span class="copy-note" id="cta-note" aria-live="polite"></span>
+          </div>
         </div>
-        <span class="copy-note" id="cta-note" aria-live="polite"></span>
       </div>
     </section>
 

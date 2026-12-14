@@ -46,12 +46,12 @@
       <nav id="site-nav" class="site-nav" aria-label="Main">
         <ul>
           <li><a href="index.html">Home</a></li>
-          <li><a href="services.html" aria-current="page">Services</a></li>
+          <li><a href="services.html" aria-current="page">Services<span class="nav-pill" aria-hidden="true"></span></a></li>
           <li><a href="work.html">Work</a></li>
         </ul>
       </nav>
       <a class="btn btn--primary header-cta" href="sms:+61480253451" data-sms><span class="btn__label">Text Jack</span><span class="btn__num">&nbsp;— 0480 253 451</span></a>
-      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><span class="nav-toggle__bars" aria-hidden="true"><span></span></span><span class="nav-toggle__text">Menu</span></button>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><span class="nav-toggle__bars" aria-hidden="true"><span></span></span><span class="nav-toggle__text">Menu</span></button>
     </div>
   </header>
 
@@ -186,7 +186,7 @@
           <h2 id="how-title">Drop-off or mobile</h2>
           <p>Based in Victoria Point. Drop your car at Jack’s place, or he’ll come to you anywhere across the Redlands.</p>
         </div>
-        <div class="how">
+        <div class="how" data-stagger>
           <div>
             <h3>Drop it off in Victoria Point</h3>
             <p>Good if you’re local or want to leave the car with Jack for a bigger job.</p>
@@ -226,12 +226,19 @@
 
     <section class="section section--white cta" aria-labelledby="cta-title">
       <div class="wrap" data-reveal>
-        <h2 id="cta-title">Not sure which one? Text Jack a photo.</h2>
-        <div class="btn-row">
-          <a class="btn btn--primary" href="sms:+61480253451" data-sms data-note="cta-note"><span class="btn__label">Text Jack</span></a>
-          <a class="btn btn--secondary" href="tel:+61480253451">Call 0480 253 451</a>
+        <div class="cta__panel on-dark">
+          <div>
+            <h2 id="cta-title">Not sure which one? Text Jack a photo.</h2>
+            <p class="cta__lede">He’ll tell you what he’d do with it and what it’ll cost.</p>
+          </div>
+          <div>
+            <div class="btn-row">
+              <a class="btn btn--primary" href="sms:+61480253451" data-sms data-note="cta-note"><span class="btn__label">Text Jack</span></a>
+              <a class="btn btn--secondary" href="tel:+61480253451">Call 0480 253 451</a>
+            </div>
+            <span class="copy-note" id="cta-note" aria-live="polite"></span>
+          </div>
         </div>
-        <span class="copy-note" id="cta-note" aria-live="polite"></span>
       </div>
     </section>
 
