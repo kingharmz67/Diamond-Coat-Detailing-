@@ -5,7 +5,6 @@
 // badges removed; at load it's dressed like a blue 488 Spider: bright blue paint, dark wheels, yellow calipers. Its baked floor shadow is models/car-shadow.png.
 import * as THREE from './vendor/three/three.module.min.js';
 import { GLTFLoader } from './vendor/three/GLTFLoader.min.js';
-import { RoomEnvironment } from './vendor/three/RoomEnvironment.min.js';
 import { MeshoptDecoder } from './vendor/three/meshopt_decoder.module.js';
 
 const stage = document.querySelector('[data-car]');
@@ -28,7 +27,9 @@ function start() {
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.92;
+  renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const canvas = renderer.domElement;
   canvas.className = 'car__canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -36,14 +37,20 @@ function start() {
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = pmrem.fromScene(studio(), 0.02).texture;
   scene.environmentIntensity = 1.0;
 
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
 
-  // Lights: plain white studio light. The room environment does most of the work in the reflections.
-  const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(3, 7, 4); scene.add(key);
-  const back = new THREE.DirectionalLight(0xdfe9f2, 1.1); back.position.set(-4, 3, -6); scene.add(back);
+  // Lights: one overhead key that casts real shadows (the car shades its own arches, sills and cabin)
+  // and a faint rim from behind. The dark studio environment does the reflections.
+  const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1.5, 8, 2.5);
+  key.castShadow = true;
+  const sm = window.innerWidth < 700 ? 1024 : 2048; key.shadow.mapSize.set(sm, sm); // lighter on phones
+  Object.assign(key.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2, near: 1, far: 16 });
+  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
+  scene.add(key);
+  const back = new THREE.DirectionalLight(0xdfe9f2, 0.5); back.position.set(-4, 3, -6); scene.add(back);
 
   const pivot = new THREE.Group(); scene.add(pivot);
 
@@ -215,7 +222,9 @@ function start() {
 
     // A glossy showroom floor: the car mirrored underneath, then wiped back toward the page with
     // distance, so it reads as a reflection on polished concrete rather than a stand.
+    holder.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = !o.material.transparent; } });
     const mirror = holder.clone();
+    mirror.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
     mirror.scale.y *= -1;
     mirror.traverse((o) => { o.renderOrder = 0; });
     const fadeTex = radialTexture([[0, 'rgb(150,150,150)'], [0.16, 'rgb(190,190,190)'], [0.4, 'rgb(248,248,248)'], [0.55, 'rgb(255,255,255)']]);
@@ -237,6 +246,10 @@ function start() {
     pool.rotation.x = -Math.PI / 2; pool.position.y = 0.001; pool.renderOrder = 1.5;
     pool.scale.set(s.x * scale * 1.9, s.z * scale * 1.35, 1);
     pivot.add(pool);
+    // the key light's own shadow on the floor, under the car
+    const catcher = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.55, depthWrite: false }));
+    catcher.rotation.x = -Math.PI / 2; catcher.position.y = 0.003; catcher.receiveShadow = true; catcher.renderOrder = 1.6;
+    scene.add(catcher);
 
     pivot.add(holder);
     carTop = s.y * scale; carRadius = Math.hypot(s.x, s.z) * scale / 2;
@@ -267,7 +280,7 @@ function start() {
 
 // The model's own materials are flat placeholders; set real paint, chrome, glass and rubber by name.
 function paint(car) {
-  const bodyPaint = new THREE.MeshPhysicalMaterial({ name: 'Body_Color', color: 0x1946b8, metalness: 0.65, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.04 });
+  const bodyPaint = new THREE.MeshPhysicalMaterial({ name: 'Body_Color', color: 0x1641ac, metalness: 0.6, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 });
   const bright = new THREE.MeshStandardMaterial({ color: 0xc3c9d0, metalness: 1, roughness: 0.3 });
   const darkWheel = new THREE.MeshStandardMaterial({ color: 0x24272b, metalness: 0.55, roughness: 0.4 }); // dark forged-look wheels
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x050b14, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.7, envMapIntensity: 1.2 });
@@ -325,6 +338,25 @@ function addCalipers(car, holder, scale) {
     m.position.set(dc.x + out * 0.02, tc.y, tc.z);
     group.add(m);
   });
+}
+
+// A dark photo studio for the reflections: black walls and floor, a long softbox overhead and two
+// thin strip lights at the sides. Paint then shows crisp highlight bands and deep shade, not a white wash.
+function studio() {
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(30, 14, 30), new THREE.MeshBasicMaterial({ color: 0x07090c, side: THREE.BackSide }));
+  room.position.y = 5; env.add(room);
+  const lamp = (w, h, k, x, y, z, rx, ry) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    m.material.color.setRGB(k, k, k);
+    m.position.set(x, y, z); m.rotation.set(rx, ry, 0); env.add(m);
+  };
+  lamp(5, 14, 3.2, 0, 11.5, 0, Math.PI / 2, 0);              // overhead softbox, nose to tail
+  lamp(1.4, 6, 6.0, -12, 4, 0, 0, Math.PI / 2);             // strip, left
+  lamp(1.4, 6, 6.0, 12, 4, 0, 0, -Math.PI / 2);             // strip, right
+  lamp(8, 2.2, 1.6, 0, 4, -14.5, 0, 0);                     // low panel behind
+  lamp(10, 2, 1.6, 0, 3, 14.5, 0, Math.PI);              // dim fill in front
+  return env;
 }
 
 function radialTexture(stops) {
