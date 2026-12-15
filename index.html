@@ -93,7 +93,7 @@
 
   <main id="main">
 
-    <!-- Hero: the showroom. A blue car turns on a lit stand over a moving field of diamond facets,
+    <!-- Hero: the showroom. A blue car turns on a polished floor over a moving field of diamond facets,
          with Jack's jobs pinned to the parts of the car they're for. -->
     <section class="hero section--navy on-dark" aria-labelledby="hero-title">
       <canvas class="facets facets--hero" data-facets aria-hidden="true"></canvas>
@@ -107,7 +107,7 @@
           <!-- 3D: "Ferrari 458 Italia" by vicent091036 (CC BY 4.0), badges removed, repainted. The still below shows first and stays for reduced motion. -->
           <picture class="car__poster">
             <source srcset="images/car-hero-poster.webp" type="image/webp">
-            <img src="images/car-hero-poster.png" width="1600" height="614" fetchpriority="high" alt="A glossy deep-blue sports car on a dark stand ringed with blue light">
+            <img src="images/car-hero-poster.png" width="1600" height="654" fetchpriority="high" alt="A bright blue convertible sports car with dark wheels and yellow brake calipers on a glossy dark floor">
           </picture>
         </div>
         <div class="car__bar">
@@ -120,7 +120,6 @@
         </div>
       </div>
       <div class="wrap hero__foot" data-enter="4">
-        <p class="hero__lede">Interior and exterior detailing, polish, wax and light scratch removal. Every car done by hand, by Jack himself. Drop it at his place in Victoria Point, or he’ll come to you.</p>
         <div class="hero__act">
           <div class="btn-row">
             <a class="btn btn--primary btn--shine" href="sms:+61480253451" data-sms data-note="hero-note"><span class="btn__label">Text Jack</span></a>
@@ -135,7 +134,7 @@
       </div>
     </section>
 
-    <!-- What he does: the menu. Hover a row and its photo follows the pointer in a diamond-cut frame. -->
+    <!-- What he does: the menu. Point at or tab to a row and its photo shows in the diamond-cut panel beside the list. -->
     <section class="section section--wash" aria-labelledby="does-title">
       <div class="wrap" data-reveal>
         <div class="section-head section-head--row">
@@ -145,6 +144,7 @@
           </div>
           <a class="btn btn--secondary btn--arrow" href="services.html">All the details <span class="arrow-btn arrow-btn--sm" aria-hidden="true"><svg><use href="#i-arrow"/></svg></span></a>
         </div>
+        <div class="menu-wrap">
         <ol class="menu" data-menu>
           <li>
             <a class="menu__row" href="services.html#interior" data-shot="0">
@@ -193,6 +193,14 @@
             </a>
           </li>
         </ol>
+          <div class="menu-view" aria-hidden="true" data-menu-view>
+            <picture class="is-on"><source srcset="images/ute-cabin-fabric-seats-after-vacuum.webp" type="image/webp"><img src="images/ute-cabin-fabric-seats-after-vacuum.jpg" width="1280" height="960" loading="lazy" alt=""></picture>
+            <picture><source srcset="images/hand-washing-dark-sedan-with-sponge.webp" type="image/webp"><img src="images/hand-washing-dark-sedan-with-sponge.jpg" width="800" height="600" loading="lazy" alt=""></picture>
+            <picture><source srcset="images/gloved-hand-wiping-wet-car-glass.webp" type="image/webp"><img src="images/gloved-hand-wiping-wet-car-glass.jpg" width="1280" height="854" loading="lazy" alt=""></picture>
+            <picture><source srcset="images/dual-action-polisher-on-dark-paint.webp" type="image/webp"><img src="images/dual-action-polisher-on-dark-paint.jpg" width="1000" height="1250" loading="lazy" alt=""></picture>
+            <picture><source srcset="images/wiping-down-leather-back-seat.webp" type="image/webp"><img src="images/wiping-down-leather-back-seat.jpg" width="680" height="720" loading="lazy" alt=""></picture>
+          </div>
+        </div>
       </div>
     </section>
 

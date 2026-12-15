@@ -367,7 +367,7 @@
     var W = 0, H = 0, dpr = 1, pts = [], tris = [], cell = 90, sparks = [];
     var s = 1337 + canvas.offsetTop; // the same pattern on every visit
     var rnd = function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-    var lx = 0.3, ly = -0.4, lastSpark = 0;
+    var lx = 0, ly = 0, lastSpark = 0;
 
     var build = function () {
       var r = canvas.getBoundingClientRect();
@@ -394,10 +394,11 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       // the light drifts in a slow circle and leans toward the pointer
-      var tx = Math.cos(t * 0.13) * 0.55 + (pointer.x - 0.5) * 0.9;
-      var ty = Math.sin(t * 0.11) * 0.45 + (pointer.y - 0.5) * 0.7;
+      // (it stays low in the sky, so flat facets stay dark and only the ones tilted toward it catch it)
+      var tx = t * 0.12 + (pointer.x - 0.5) * 1.6;
+      var ty = Math.sin(t * 0.09) * 0.25 + (pointer.y - 0.5) * 0.5;
       lx += (tx - lx) * 0.06; ly += (ty - ly) * 0.06;
-      var ll = Math.sqrt(lx * lx + ly * ly + 0.64), Lx = lx / ll, Ly = ly / ll, Lz = 0.8 / ll;
+      var Lz = 0.6 + ly * 0.2, Lr = Math.sqrt(1 - Lz * Lz), Lx = Math.cos(lx) * Lr, Ly = Math.sin(lx) * Lr;
       var amp = cell * 0.36;
       for (var k = 0; k < pts.length; k++) {
         var p = pts[k];
@@ -412,7 +413,7 @@
         if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
         var nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
         var dot = (nx * Lx + ny * Ly + nz * Lz) / nl;
-        var lit = Math.max(0, (dot - 0.72) / 0.28); lit *= lit;
+        var lit = Math.max(0, (dot - 0.7) / 0.3); lit *= lit;
         var spec = Math.pow(Math.max(0, dot), 140);
         var r = 11 + 12 * lit + 50 * spec, g = 22 + 30 * lit + 80 * spec, bl = 39 + 54 * lit + 96 * spec;
         ctx.fillStyle = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (bl | 0) + ')';
@@ -454,45 +455,21 @@
   }
   document.querySelectorAll('[data-facets]').forEach(facetField);
 
-  /* ---------- The menu: the photo for the row you point at follows the pointer in a diamond-cut frame ---------- */
+  /* ---------- The menu: pointing at or tabbing to a row shows its photo in the panel beside the list ---------- */
   var menu = document.querySelector('[data-menu]');
-  var floatOK = window.matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
-  if (menu && !still() && floatOK.matches) {
+  var view = document.querySelector('[data-menu-view]');
+  if (menu && view) {
     var rows = Array.prototype.slice.call(menu.querySelectorAll('.menu__row'));
-    var float = document.createElement('div');
-    float.className = 'menu-float';
-    float.setAttribute('aria-hidden', 'true');
-    var shots = rows.map(function (row) {
-      var src = row.querySelector('source'), img = row.querySelector('img');
-      var c = document.createElement('img');
-      c.src = src ? src.srcset : img.src; c.alt = ''; c.decoding = 'async';
-      float.appendChild(c);
-      return c;
-    });
-    document.body.appendChild(float);
-    var fx = 0, fy = 0, gx = 0, gy = 0, fRaf = 0, fOn = false;
-    var fTick = function () {
-      fRaf = 0;
-      fx += (gx - fx) * 0.16; fy += (gy - fy) * 0.16;
-      float.style.transform = 'translate3d(' + fx.toFixed(1) + 'px,' + fy.toFixed(1) + 'px,0)';
-      if (fOn || Math.abs(gx - fx) > 0.5) fRaf = requestAnimationFrame(fTick);
-    };
-    var aim = function (e, snap) {
-      var w = float.offsetWidth, h = float.offsetHeight;
-      gx = Math.min(window.innerWidth - w - 16, e.clientX + 36);
-      gy = Math.max(16, Math.min(window.innerHeight - h - 16, e.clientY - h / 2));
-      if (snap) { fx = gx; fy = gy; }
-      if (!fRaf) fRaf = requestAnimationFrame(fTick);
+    var shots = Array.prototype.slice.call(view.querySelectorAll('picture'));
+    var pick = function (i) {
+      rows.forEach(function (r, j) { r.classList.toggle('is-current', i === j); });
+      shots.forEach(function (sh, j) { sh.classList.toggle('is-on', i === j); });
     };
     rows.forEach(function (row, i) {
-      row.addEventListener('mouseenter', function (e) {
-        row.style.setProperty('--row-w', row.offsetWidth + 'px');
-        shots.forEach(function (s, j) { s.classList.toggle('is-on', i === j); });
-        if (!fOn) { fOn = true; float.classList.add('is-on'); aim(e, true); }
-      });
+      row.addEventListener('mouseenter', function () { row.style.setProperty('--row-w', row.offsetWidth + 'px'); pick(i); });
+      row.addEventListener('focus', function () { pick(i); });
     });
-    menu.addEventListener('mousemove', function (e) { if (fOn) aim(e, false); });
-    menu.addEventListener('mouseleave', function () { fOn = false; float.classList.remove('is-on'); });
+    pick(0);
   }
 
   /* ---------- The polish: scroll drives the pad across the panel ---------- */

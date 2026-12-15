@@ -1,8 +1,8 @@
-// The car in the hero: a real sports car turning on a lit stand, with Jack's jobs pinned to the parts
+// The car in the hero: a real sports car turning on a polished showroom floor, with Jack's jobs pinned to the parts
 // he works on. A still render (images/car-hero-poster.*) shows first and stays for anyone with reduced
 // motion, data saver on, or no WebGL.
 // Model: "Ferrari 458 Italia" by vicent091036, CC BY 4.0 (as shipped with the three.js examples),
-// badges removed and repainted in Diamond Coat blue at load. Its baked floor shadow is models/car-shadow.png.
+// badges removed; at load it's dressed like a blue 488 Spider: bright blue paint, dark wheels, yellow calipers. Its baked floor shadow is models/car-shadow.png.
 import * as THREE from './vendor/three/three.module.min.js';
 import { GLTFLoader } from './vendor/three/GLTFLoader.min.js';
 import { RoomEnvironment } from './vendor/three/RoomEnvironment.min.js';
@@ -28,7 +28,7 @@ function start() {
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 0.92;
   const canvas = renderer.domElement;
   canvas.className = 'car__canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -41,38 +41,23 @@ function start() {
 
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
 
-  // Lights: a cool key from above-front, and an ice-blue rim from behind that traces the roofline.
-  const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 6, 5); scene.add(key);
-  const rim = new THREE.DirectionalLight(0x61a3cd, 3.0); rim.position.set(-4, 3, -6); scene.add(rim);
-  scene.add(new THREE.HemisphereLight(0xc9ccd1, 0x0b1627, 0.4));
-
-  // The stand: a navy disc that fades out at its edge, ringed by a thin ice line.
-  const R = 2.3, HALO = 0.16;
-  const stand = new THREE.Group(); scene.add(stand);
-  const discTex = radialTexture([[0, 'rgba(30,52,84,1)'], [0.55, 'rgba(19,35,60,1)'], [0.96, 'rgba(13,26,46,1)'], [1, 'rgba(13,26,46,0)']]);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 128), new THREE.MeshBasicMaterial({ map: discTex, transparent: true }));
-  disc.rotation.x = -Math.PI / 2; disc.position.y = -0.004; stand.add(disc);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(R - 0.03, R, 160), new THREE.MeshBasicMaterial({ color: 0xa9d2ee, transparent: true, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.001; stand.add(ring);
-  const halo = new THREE.Mesh(
-    new THREE.RingGeometry(R, R + HALO, 160),
-    new THREE.MeshBasicMaterial({ map: ringFade(R / (R + HALO)), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-  );
-  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.0005; stand.add(halo);
+  // Lights: plain white studio light. The room environment does most of the work in the reflections.
+  const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(3, 7, 4); scene.add(key);
+  const back = new THREE.DirectionalLight(0xdfe9f2, 1.1); back.position.set(-4, 3, -6); scene.add(back);
 
   const pivot = new THREE.Group(); scene.add(pivot);
 
-  // ---- Framing: fit the stand and the turning car tightly into whatever shape the stage is ----
+  // ---- Framing: fit the turning car tightly into whatever shape the stage is ----
   const look = new THREE.Vector3(0, 0.3, 0);
-  const ELEV = THREE.MathUtils.degToRad(10);
+  const ELEV = THREE.MathUtils.degToRad(8);
   let carTop = 1.2, carRadius = 2.1;
   const fitPts = [];
   function buildFitPoints() {
     fitPts.length = 0;
+    // the car from every angle it turns through, plus a little of its reflection on the floor
     for (let i = 0; i < 48; i++) {
-      const a = (i / 48) * Math.PI * 2;
-      fitPts.push(new THREE.Vector3(Math.cos(a) * R * 0.94, 0, Math.sin(a) * R * 0.94));
-      fitPts.push(new THREE.Vector3(Math.cos(a) * carRadius * 0.82, carTop, Math.sin(a) * carRadius * 0.82));
+      const a = (i / 48) * Math.PI * 2, c = Math.cos(a) * carRadius * 0.86, z = Math.sin(a) * carRadius * 0.86;
+      fitPts.push(new THREE.Vector3(c, -0.32, z), new THREE.Vector3(c, carTop, z));
     }
   }
   buildFitPoints();
@@ -89,7 +74,7 @@ function start() {
       placeCamera(d);
       let xMax = 0, yMin = 1e9, yMax = -1e9;
       fitPts.forEach((p) => { tmp.copy(p).project(camera); xMax = Math.max(xMax, Math.abs(tmp.x)); yMin = Math.min(yMin, tmp.y); yMax = Math.max(yMax, tmp.y); });
-      const need = Math.max(xMax, (yMax - yMin) / 2) / 0.97;
+      const need = Math.max(xMax, (yMax - yMin) / 2) / 0.95;
       // shift the aim so the picture sits centred top to bottom
       const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * d;
       look.y += ((yMax + yMin) / 2) * halfH * 0.9;
@@ -187,17 +172,18 @@ function start() {
     if (!hotsReady) return;
     const w = stage.clientWidth, h = stage.clientHeight;
     HOTS.forEach((hs) => {
-      if (!hs.point) { hs.el.style.opacity = '0'; return; }
+      if (!hs.point) { hs.el.classList.remove('is-on'); return; }
       wp.copy(hs.point).applyAxisAngle(Y, angle);
       wn.copy(hs.normal).applyAxisAngle(Y, angle);
       toCam.copy(camera.position).sub(wp).normalize();
       const f = wn.dot(toCam);
-      const o = Math.max(0, Math.min(1, (f - 0.12) / 0.3));
       wp.project(camera);
       const x = (wp.x + 1) / 2 * w, y = (1 - wp.y) / 2 * h;
+      // shown only while its part faces you: a clean fade in or out, never left half-there when the spin pauses
+      hs.el.classList.toggle('is-on', f > 0.3 && x > 40 && x < w - 40);
       hs.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
-      hs.el.style.opacity = o.toFixed(3);
       hs.el.classList.toggle('is-flip', x > w * 0.62); // labels near the right edge open to the left
+      hs.el.classList.toggle('is-below', y < 72);      // and near the top, they hang below the dot
     });
   }
 
@@ -208,7 +194,7 @@ function start() {
     const car = gltf.scene;
     paint(car);
 
-    // Normalise: 4 units nose to tail, centred on the stand, wheels on the floor.
+    // Normalise: 4 units nose to tail, centred, wheels on the floor.
     const box = new THREE.Box3().setFromObject(car, true);
     const s = box.getSize(new THREE.Vector3());
     const scale = 4.0 / Math.max(s.x, s.z);
@@ -217,16 +203,40 @@ function start() {
     holder.scale.setScalar(scale);
     const c = box.getCenter(new THREE.Vector3());
     car.position.set(-c.x, -box.min.y, -c.z);
+    addCalipers(car, holder, scale);
 
-    // the baked floor shadow from the model's own files
+    // the baked floor shadow from the model's own files (white where it's darkest, used as an alpha map)
     const ao = new THREE.TextureLoader().load('models/car-shadow.png', () => render());
-    ao.colorSpace = THREE.SRGBColorSpace;
     const shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(0.655 * 4, 1.3 * 4),
-      new THREE.MeshBasicMaterial({ map: ao, blending: THREE.MultiplyBlending, toneMapped: false, transparent: true, premultipliedAlpha: true, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: ao, transparent: true, opacity: 1, depthWrite: false })
     );
-    shadow.rotation.x = -Math.PI / 2; shadow.position.y = box.min.y + 0.002; shadow.renderOrder = 2;
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = box.min.y + 0.002; shadow.renderOrder = 3;
+
+    // A glossy showroom floor: the car mirrored underneath, then wiped back toward the page with
+    // distance, so it reads as a reflection on polished concrete rather than a stand.
+    const mirror = holder.clone();
+    mirror.scale.y *= -1;
+    mirror.traverse((o) => { o.renderOrder = 0; });
+    const fadeTex = radialTexture([[0, 'rgb(150,150,150)'], [0.16, 'rgb(190,190,190)'], [0.4, 'rgb(248,248,248)'], [0.55, 'rgb(255,255,255)']]);
+    fadeTex.colorSpace = THREE.NoColorSpace; // an alpha map: grey level = how much of the reflection is wiped
+    const fade = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshBasicMaterial({
+      alphaMap: fadeTex, transparent: true, depthWrite: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+      blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    }));
+    fade.rotation.x = -Math.PI / 2; fade.renderOrder = 1;
+    pivot.add(mirror); scene.add(fade);
+    holder.traverse((o) => { o.renderOrder = 2; });
     car.add(shadow);
+    // and a wide, soft pool of shade around it, so the car sits on the floor rather than over it
+    const poolTex = radialTexture([[0, 'rgb(150,150,150)'], [0.45, 'rgb(90,90,90)'], [1, 'rgb(0,0,0)']]);
+    poolTex.colorSpace = THREE.NoColorSpace;
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: poolTex, transparent: true, depthWrite: false }));
+    pool.rotation.x = -Math.PI / 2; pool.position.y = 0.001; pool.renderOrder = 1.5;
+    pool.scale.set(s.x * scale * 1.9, s.z * scale * 1.35, 1);
+    pivot.add(pool);
 
     pivot.add(holder);
     carTop = s.y * scale; carRadius = Math.hypot(s.x, s.z) * scale / 2;
@@ -257,15 +267,17 @@ function start() {
 
 // The model's own materials are flat placeholders; set real paint, chrome, glass and rubber by name.
 function paint(car) {
-  const bodyPaint = new THREE.MeshPhysicalMaterial({ name: 'Body_Color', color: 0x1a5a9c, metalness: 0.9, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.03 });
-  const bright = new THREE.MeshStandardMaterial({ color: 0xe8ecf0, metalness: 1, roughness: 0.22 });
+  const bodyPaint = new THREE.MeshPhysicalMaterial({ name: 'Body_Color', color: 0x1946b8, metalness: 0.65, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.04 });
+  const bright = new THREE.MeshStandardMaterial({ color: 0xc3c9d0, metalness: 1, roughness: 0.3 });
+  const darkWheel = new THREE.MeshStandardMaterial({ color: 0x24272b, metalness: 0.55, roughness: 0.4 }); // dark forged-look wheels
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x050b14, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.7, envMapIntensity: 1.2 });
   const set = (m, props) => { Object.assign(m, props); m.needsUpdate = true; };
   car.traverse((o) => {
     if (!o.isMesh || !o.material) return;
     const name = o.material.name;
     if (name === 'Body_Color') { o.material = bodyPaint; return; }
-    if (o.name === 'trim' || /^rim_/.test(o.name)) { o.material = bright; return; }
+    if (o.name === 'trim') { o.material = bright; return; }
+    if (/^rim_/.test(o.name) || (/^wheel(_\d+)?$/.test(o.name) && name === 'metal_gray')) { o.material = darkWheel; return; }
     if (name === 'Glass_Gray') { o.material = glass; return; }
     const m = o.material;
     switch (name) {
@@ -286,19 +298,33 @@ function paint(car) {
   });
 }
 
-// The halo's texture. Ring UVs are planar (centre 0.5, outer edge 1.0), so the gradient runs from the
-// stand's edge (inner/outer) out to nothing.
-function ringFade(inner) {
-  const c = document.createElement('canvas'); c.width = c.height = 512;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(256, 256, 0, 256, 256, 256);
-  grd.addColorStop(0, 'rgba(97,163,205,0)');
-  grd.addColorStop(inner - 0.002, 'rgba(97,163,205,0)');
-  grd.addColorStop(inner, 'rgba(97,163,205,0.42)');
-  grd.addColorStop(1, 'rgba(97,163,205,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, 512, 512);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+// The model's brakes are bare discs. Add a yellow caliper to each: a thick arc clamped over the back
+// edge of the disc, where it shows through the spokes.
+function addCalipers(car, holder, scale) {
+  holder.updateMatrixWorld(true);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xf5c400, metalness: 0.1, roughness: 0.4 });
+  const group = new THREE.Group(); group.scale.setScalar(1 / scale); holder.add(group); // children in world units
+  ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'].forEach((name) => {
+    const wheel = car.getObjectByName(name);
+    let disc = null, tire = null;
+    if (wheel) wheel.traverse((o) => { if (/^brake/.test(o.name)) disc = o; if (/^tire/.test(o.name)) tire = o; });
+    if (!disc || !tire) return;
+    const db = new THREE.Box3().setFromObject(disc, true), tb = new THREE.Box3().setFromObject(tire, true);
+    const tc = tb.getCenter(new THREE.Vector3()), dc = db.getCenter(new THREE.Vector3());
+    const r = Math.min(db.max.y - db.min.y, db.max.z - db.min.z) / 2;
+    const out = Math.sign(tc.x) || 1; // which side of the car this wheel is on
+    const thick = 0.09;
+    const shape = new THREE.Shape();
+    const a0 = THREE.MathUtils.degToRad(100), a1 = THREE.MathUtils.degToRad(160);
+    shape.absarc(0, 0, r * 1.02, a0, a1, false);
+    shape.absarc(0, 0, r * 0.6, a1, a0, true);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 2, curveSegments: 16 });
+    geo.translate(0, 0, -thick / 2);
+    geo.rotateY(Math.PI / 2); // the arc now lies in the wheel's plane, extruded along the axle
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(dc.x + out * 0.02, tc.y, tc.z);
+    group.add(m);
+  });
 }
 
 function radialTexture(stops) {
