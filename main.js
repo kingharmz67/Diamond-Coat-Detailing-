@@ -59,6 +59,7 @@
       toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
       if (label) label.textContent = open ? 'Close' : 'Menu';
       nav.classList.toggle('is-open', open);
+      document.documentElement.classList.toggle('nav-open', open && !wide.matches); // the page behind stays put
       if (open) {
         var first = nav.querySelector('a');
         if (first) setTimeout(function () { first.focus(); }, still() ? 0 : 60);
