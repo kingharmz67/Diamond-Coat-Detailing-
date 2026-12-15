@@ -60,6 +60,9 @@ function start() {
   Object.assign(key.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2, near: 1, far: 16 });
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
   const back = new THREE.DirectionalLight(0xdfe9f2, 0.5); back.position.set(-4, 3, -6); scene.add(back);
+  // two low side rims that trace the shoulder line and the sills, so the body reads in depth against the dark
+  const rimL = new THREE.DirectionalLight(0xbcd2ff, 0.55); rimL.position.set(-7, 1.6, 3); scene.add(rimL);
+  const rimR = new THREE.DirectionalLight(0xffffff, 0.35); rimR.position.set(7, 1.2, -3); scene.add(rimR);
 
   scene.add(key);
   const pivot = new THREE.Group(); scene.add(pivot);
@@ -120,7 +123,7 @@ function start() {
 
   // ---- Spin: auto-rotates; drag flicks it round, then it eases back to its own pace ----
   const BASE = 0.3; // radians per second
-  let angle = posterMode ? -2.55 : -1.3, speed = posterMode ? 0 : 3.0, paused = false;
+  let angle = posterMode ? (window.__carAngle ?? -2.55) : -1.3, speed = posterMode ? 0 : 3.0, paused = false;
   let dragging = false, lastX = 0, lastT = 0, dragVel = 0;
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -306,10 +309,27 @@ function start() {
 
 // The model's own materials are flat placeholders; set real paint, chrome, glass and rubber by name.
 function paint(car) {
-  const bodyPaint = new THREE.MeshPhysicalMaterial({ name: 'Body_Color', color: 0x1641ac, metalness: 0.6, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 });
+  const bodyPaint = new THREE.MeshPhysicalMaterial({ name: 'Body_Color', color: 0x1641ac, metalness: 0.7, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.02 });
+  // Metallic flake: tiny facets in the base coat tilt the light a little each, so the paint glitters under
+  // its clear coat (which stays mirror smooth). The model has no texture map, so the flakes come from position.
+  bodyPaint.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFlakeP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlakeP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vFlakeP;
+vec3 flakeHash(vec3 c) {
+  c = vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)));
+  return fract(sin(c) * 43758.5453) * 2.0 - 1.0;
+}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+normal = normalize(normal + flakeHash(floor(vFlakeP * 340.0)) * 0.025);`);
+  };
+  bodyPaint.customProgramCacheKey = () => 'flake-paint';
   const bright = new THREE.MeshStandardMaterial({ color: 0xc3c9d0, metalness: 1, roughness: 0.3 });
-  const darkWheel = new THREE.MeshStandardMaterial({ color: 0x24272b, metalness: 0.55, roughness: 0.4 }); // dark forged-look wheels
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x050b14, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.7, envMapIntensity: 1.2 });
+  const darkWheel = new THREE.MeshStandardMaterial({ color: 0x30353c, metalness: 0.9, roughness: 0.26 }); // dark gunmetal wheels, glossy enough for the spokes to catch the light
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x050b14, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.72, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0 });
   const set = (m, props) => { Object.assign(m, props); m.needsUpdate = true; };
   car.traverse((o) => {
     if (!o.isMesh || !o.material) return;
@@ -320,12 +340,12 @@ function paint(car) {
     if (name === 'Glass_Gray') { o.material = glass; return; }
     const m = o.material;
     switch (name) {
-      case 'metal_chrome': set(m, { metalness: 1, roughness: 0.06 }); break;
+      case 'metal_chrome': set(m, { metalness: 1, roughness: 0.04 }); m.color.set(0xe6eaef); break;
       case 'metal_gray': set(m, { metalness: 1, roughness: 0.32 }); m.color.set(0xa8b0ba); break;
-      case 'Tires': set(m, { metalness: 0, roughness: 0.92 }); m.color.set(0x121314); break;
-      case 'Projector_Glass': set(m, { metalness: 0.2, roughness: 0.05 }); m.color.set(0xdfe8f0); break;
-      case 'Taillight_Glass': set(m, { metalness: 0.1, roughness: 0.15 }); break;
-      case 'Turn_Signal_LED': set(m, { metalness: 0, roughness: 0.3 }); break;
+      case 'Tires': set(m, { metalness: 0, roughness: 0.78 }); m.color.set(0x151617); break;
+      case 'Projector_Glass': set(m, { metalness: 0.2, roughness: 0.05, emissiveIntensity: 0.35 }); m.color.set(0xdfe8f0); m.emissive.set(0xdfe9ff); break; // daytime running lights
+      case 'Taillight_Glass': set(m, { metalness: 0.1, roughness: 0.1, emissiveIntensity: 0.55 }); m.emissive.set(0xff1a0a); break; // tail lights on
+      case 'Turn_Signal_LED': set(m, { metalness: 0, roughness: 0.3, emissiveIntensity: 0.25 }); m.emissive.set(0xff9a2a); break;
       case 'Carpet': set(m, { metalness: 0, roughness: 1 }); m.color.set(0x1c1e22); break;
       case '_0098_DodgerBlue': set(m, { metalness: 0, roughness: 0.6 }); m.color.set(0x1c1f24); break;
       case 'Interior_light': set(m, { metalness: 0, roughness: 0.7 }); m.color.set(0x2a2e34); break;
@@ -382,6 +402,18 @@ function studio() {
   lamp(1.4, 6, 6.0, 12, 4, 0, 0, -Math.PI / 2);             // strip, right
   lamp(8, 2.2, 1.6, 0, 4, -14.5, 0, 0);                     // low panel behind
   lamp(10, 2, 1.6, 0, 3, 14.5, 0, Math.PI);              // dim fill in front
+  lamp(0.6, 12, 4.5, -3.2, 11.4, 0, Math.PI / 2, 0);        // two thin overhead lines either side of the softbox:
+  lamp(0.6, 12, 4.5, 3.2, 11.4, 0, Math.PI / 2, 0);         // they run along the bonnet and roof as crisp highlights
+  // a low horizon line all the way round: a sharp reflection along the doors that shows every curve of the body
+  lamp(30, 0.35, 2.2, 0, 1.6, -14.9, 0, 0);
+  lamp(30, 0.35, 2.2, 0, 1.6, 14.9, 0, Math.PI);
+  lamp(30, 0.35, 2.2, -14.9, 1.6, 0, 0, Math.PI / 2);
+  lamp(30, 0.35, 2.2, 14.9, 1.6, 0, 0, -Math.PI / 2);
+  // tall corner strips, for highlights down the front and rear corners
+  [[-10, -10], [10, -10], [-10, 10], [10, 10]].forEach(([x, z]) => lamp(0.9, 7, 3.0, x, 4.5, z, 0, Math.atan2(-x, -z)));
+  // a faint grey floor, so the lower body and sills pick up a little light instead of going black
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ color: 0x15181d }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -1.9; env.add(floor);
   return env;
 }
 
