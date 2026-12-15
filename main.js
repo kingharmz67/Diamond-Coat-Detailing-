@@ -387,14 +387,14 @@
       ctx.clearRect(0, 0, W, H);
       // the light drifts in a slow circle and leans toward the pointer
       // (it stays low in the sky, so flat facets stay dark and only the ones tilted toward it catch it)
-      var tx = t * 0.12 + (pointer.x - 0.5) * 1.6;
+      var tx = t * 0.22 + (pointer.x - 0.5) * 1.6;
       var ty = Math.sin(t * 0.09) * 0.25 + (pointer.y - 0.5) * 0.5;
       lx += (tx - lx) * 0.06; ly += (ty - ly) * 0.06;
       var Lz = 0.6 + ly * 0.2, Lr = Math.sqrt(1 - Lz * Lz), Lx = Math.cos(lx) * Lr, Ly = Math.sin(lx) * Lr;
-      var amp = cell * 0.36;
+      var amp = cell * 0.46;
       for (var k = 0; k < pts.length; k++) {
         var p = pts[k];
-        p.z = (Math.sin(p.x * 0.009 + t * 0.32 + p.p) + Math.cos(p.y * 0.011 - t * 0.27 + p.q)) * amp * 0.5;
+        p.z = (Math.sin(p.x * 0.009 + t * 0.55 + p.p) + Math.cos(p.y * 0.011 - t * 0.46 + p.q)) * amp * 0.5;
       }
       ctx.lineWidth = 0.6;
       ctx.strokeStyle = 'rgba(97,163,205,0.09)';
@@ -405,9 +405,12 @@
         if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
         var nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
         var dot = (nx * Lx + ny * Ly + nz * Lz) / nl;
-        var lit = Math.max(0, (dot - 0.7) / 0.3); lit *= lit;
+        var lit = Math.max(0, (dot - 0.62) / 0.38); lit *= lit;
         var spec = Math.pow(Math.max(0, dot), 140);
-        var r = 11 + 12 * lit + 50 * spec, g = 22 + 30 * lit + 80 * spec, bl = 39 + 54 * lit + 96 * spec;
+        // a soft band of light rolls diagonally across the whole field every few seconds
+        var cx = (A.x + B.x + C.x) / 3, cy = (A.y + B.y + C.y) / 3;
+        var band = 0.5 + 0.5 * Math.sin((cx + cy * 0.55) * 0.0055 - t * 0.85); band = band * band * band * band;
+        var r = 11 + 12 * lit + 50 * spec + 7 * band, g = 22 + 30 * lit + 80 * spec + 14 * band, bl = 39 + 54 * lit + 96 * spec + 26 * band;
         ctx.fillStyle = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (bl | 0) + ')';
         ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(C.x, C.y); ctx.closePath();
         ctx.fill(); ctx.stroke();
@@ -429,6 +432,86 @@
     draw(performance.now() / 1000);
   }
   document.querySelectorAll('[data-facets]').forEach(facetField);
+
+  /* ---------- Recent work: a slideshow that moves on its own and scrolls by hand ----------
+     Moves one photo every 3.2 s while on screen. Pauses while you point at it, touch it, drag it, scroll it or
+     focus inside it, and picks up again a few seconds after you let go. The pause button stops it for good;
+     under reduced motion it never moves on its own. */
+  var reel = document.querySelector('[data-reel]');
+  if (reel) {
+    var track = reel.querySelector('[data-reel-track]');
+    var fill = reel.querySelector('[data-reel-fill]');
+    var playBtn = reel.querySelector('[data-reel-play]');
+    var slides = Array.prototype.slice.call(track.children);
+    var stepW = function () { return slides.length > 1 ? slides[1].offsetLeft - slides[0].offsetLeft : track.clientWidth; };
+    var maxX = function () { return track.scrollWidth - track.clientWidth; };
+    var go = function (dir) {
+      var x = track.scrollLeft + dir * stepW();
+      if (dir > 0 && track.scrollLeft >= maxX() - 4) x = 0;             // at the end, back to the start
+      else if (dir < 0 && track.scrollLeft <= 4) x = maxX();
+      track.scrollTo({ left: x, behavior: still() ? 'auto' : 'smooth' });
+    };
+    var progress = function () {
+      var m = maxX();
+      var vis = track.clientWidth / track.scrollWidth;
+      var pos = m > 0 ? track.scrollLeft / m : 1;
+      if (fill) fill.parentNode.style.setProperty('--reel-p', (vis + (1 - vis) * pos).toFixed(3));
+    };
+    track.addEventListener('scroll', progress, { passive: true });
+    window.addEventListener('resize', progress);
+    progress();
+
+    var stopped = still(), hold = false, onScreen = false, resumeAt = 0, timer = 0;
+    if (playBtn) {
+      if (still()) playBtn.hidden = true;
+      playBtn.addEventListener('click', function () {
+        stopped = !stopped;
+        playBtn.setAttribute('aria-pressed', String(stopped));
+        playBtn.setAttribute('aria-label', stopped ? 'Play the slideshow' : 'Pause the slideshow');
+      });
+    }
+    var nudge = function () { resumeAt = performance.now() + 5000; }; // you're steering: wait 5 s after you stop
+    var tick = function () {
+      if (!stopped && !hold && onScreen && !document.hidden && performance.now() > resumeAt) go(1);
+    };
+    var startTimer = function () { if (!timer && !still()) timer = setInterval(tick, 3200); };
+    startTimer();
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { onScreen = en[0].isIntersecting; }, { threshold: 0.4 }).observe(track);
+    else onScreen = true;
+
+    reel.addEventListener('mouseenter', function () { hold = true; });
+    reel.addEventListener('mouseleave', function () { hold = false; nudge(); });
+    reel.addEventListener('focusin', function () { hold = true; });
+    reel.addEventListener('focusout', function () { hold = false; nudge(); });
+    ['wheel', 'touchstart', 'keydown'].forEach(function (ev) { track.addEventListener(ev, nudge, { passive: true }); });
+
+    var prev = reel.querySelector('[data-reel-prev]'), next = reel.querySelector('[data-reel-next]');
+    if (prev) prev.addEventListener('click', function () { nudge(); go(-1); });
+    if (next) next.addEventListener('click', function () { nudge(); go(1); });
+
+    // drag with a mouse (touch and trackpads scroll it natively)
+    var down = false, moved = 0, startX = 0, startL = 0;
+    track.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      down = true; moved = 0; startX = e.clientX; startL = track.scrollLeft; nudge();
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - startX; moved = Math.max(moved, Math.abs(dx));
+      if (moved > 4) { reel.classList.add('is-dragging'); track.scrollLeft = startL - dx; }
+    });
+    window.addEventListener('pointerup', function () {
+      if (!down) return;
+      down = false; nudge();
+      if (reel.classList.contains('is-dragging')) {
+        reel.classList.remove('is-dragging');
+        var i = Math.round(track.scrollLeft / stepW());
+        track.scrollTo({ left: Math.min(maxX(), i * stepW()), behavior: 'smooth' });
+      }
+    });
+    // a drag isn't a click: don't open the work page when you let go of a drag
+    track.addEventListener('click', function (e) { if (moved > 6) { e.preventDefault(); moved = 0; } }, true);
+  }
 
   /* ---------- The menu: pointing at or tabbing to a row shows its photo in the panel beside the list ---------- */
   var menu = document.querySelector('[data-menu]');

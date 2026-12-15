@@ -131,6 +131,32 @@
       "source": "https://commons.wikimedia.org/wiki/File:How_clean%3F!_(27069199242).jpg",
       "author": "Riley from Christchurch, New Zealand",
       "licence": "CC BY 2.0 - https://creativecommons.org/licenses/by/2.0 (attribution required)"
+    },
+    {
+      "filename": "foam-wash-silver-sedan-pressure-washer.jpg",
+      "webp": "foam-wash-silver-sedan-pressure-washer.webp",
+      "shows": "A man rinsing a foam-covered silver sedan with a pressure washer in a car park.",
+      "used_on": [
+        "index.html (recent work slideshow)",
+        "work.html (gallery)"
+      ],
+      "type": "stand-in (licensed stock)",
+      "source": "https://commons.wikimedia.org/wiki/File:Mobile_Wash_partner_washing_a_car.jpg",
+      "author": "Juanacosta84",
+      "licence": "CC BY-SA 4.0 - https://creativecommons.org/licenses/by-sa/4.0 (attribution required; resized)"
+    },
+    {
+      "filename": "water-beading-on-polished-red-roof.jpg",
+      "webp": "water-beading-on-polished-red-roof.webp",
+      "shows": "Round water beads on the polished roof of a red car.",
+      "used_on": [
+        "index.html (recent work slideshow)",
+        "work.html (gallery)"
+      ],
+      "type": "stand-in (licensed stock)",
+      "source": "https://commons.wikimedia.org/wiki/File:Raindrops_on_a_well-polished_car_roof.jpg",
+      "author": "Kotivalo",
+      "licence": "CC BY-SA 4.0 - https://creativecommons.org/licenses/by-sa/4.0 (attribution required; resized)"
     }
   ],
   "wanted_from_jack": [
