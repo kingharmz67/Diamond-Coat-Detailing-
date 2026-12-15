@@ -141,7 +141,7 @@ function start() {
   function tick(now) {
     raf = 0;
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-    const target = paused ? 0 : BASE;
+    const target = paused || overHot ? 0 : BASE;
     if (!dragging) {
       speed += (target - speed) * Math.min(1, dt * 1.6);
       angle += speed * dt;
@@ -157,17 +157,22 @@ function start() {
   }
 
   // ---- Hotspots: what Jack does, pinned to the part of the car it's for. They fade as the part turns away. ----
-  // Decorative (aria-hidden): the same jobs are listed in full further down the page.
+  // Each one is a link to that job on the services page; pointing at one stops the car so it's easy to click.
+  // Kept out of the tab order and hidden from screen readers: the same links are in the list of jobs below.
   const HOTS = [
-    { text: 'Machine polish', at: 'bonnet', n: [0, 0.55, -0.84] },
-    { text: 'Hand wash, wheels too', at: 'wheel', n: [-1, 0, 0] },
-    { text: 'Interior vacuum & shampoo', at: 'cabin', n: [0.9, 0.45, 0] },
-    { text: 'Clay bar & hand wax', at: 'rear', n: [0, 0.6, 0.8] },
+    { text: 'Machine polish', at: 'bonnet', n: [0, 0.55, -0.84], href: 'services.html#polish' },
+    { text: 'Hand wash, wheels too', at: 'wheel', n: [-1, 0, 0], href: 'services.html#exterior' },
+    { text: 'Interior vacuum & shampoo', at: 'cabin', n: [0.9, 0.45, 0], href: 'services.html#interior' },
+    { text: 'Clay bar & hand wax', at: 'rear', n: [0, 0.6, 0.8], href: 'services.html#clay-bar' },
   ];
+  let overHot = 0; // how many hotspots the pointer is on
   const layer = document.createElement('div');
   layer.className = 'hots'; layer.setAttribute('aria-hidden', 'true');
   HOTS.forEach((h) => {
-    h.el = document.createElement('span'); h.el.className = 'hot';
+    h.el = document.createElement('a'); h.el.className = 'hot';
+    h.el.href = h.href; h.el.tabIndex = -1;
+    h.el.addEventListener('pointerenter', () => { overHot++; speed = 0; stage.classList.add('is-holding'); wake(); });
+    h.el.addEventListener('pointerleave', () => { overHot = Math.max(0, overHot - 1); if (!overHot) stage.classList.remove('is-holding'); wake(); });
     h.el.innerHTML = '<span class="hot__dot"></span><span class="hot__label"></span>';
     h.el.lastChild.textContent = h.text;
     h.normal = new THREE.Vector3().fromArray(h.n).normalize();
