@@ -346,14 +346,6 @@
     wio.observe(waysBox);
   } else if (waysBox) { waysBox.classList.add('is-in'); }
 
-  /* ---------- Shine: the main call buttons catch a passing light while on screen ---------- */
-  if (!still() && 'IntersectionObserver' in window) {
-    var sio = new IntersectionObserver(function (en) {
-      en.forEach(function (e) { e.target.classList.toggle('is-shining', e.isIntersecting); });
-    });
-    document.querySelectorAll('.btn--shine').forEach(function (b) { sio.observe(b); });
-  }
-
   /* ---------- Facet field: a surface of cut facets that tilt and catch a moving light ----------
      Behind the hero, the reviews, the page headers and inside the phone. About 30 frames a second,
      only while on screen; a single still frame under reduced motion. Decorative (aria-hidden). */
@@ -364,10 +356,10 @@
     var ctx = canvas.getContext('2d');
     if (!ctx) return;
     var small = canvas.classList.contains('facets--phone');
-    var W = 0, H = 0, dpr = 1, pts = [], tris = [], cell = 90, sparks = [];
+    var W = 0, H = 0, dpr = 1, pts = [], tris = [], cell = 90;
     var s = 1337 + canvas.offsetTop; // the same pattern on every visit
     var rnd = function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-    var lx = 0, ly = 0, lastSpark = 0;
+    var lx = 0, ly = 0;
 
     var build = function () {
       var r = canvas.getBoundingClientRect();
@@ -420,23 +412,6 @@
         ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(C.x, C.y); ctx.closePath();
         ctx.fill(); ctx.stroke();
       }
-      // now and then, a facet corner throws a four-point glint
-      if (t - lastSpark > (small ? 0.9 : 0.55)) {
-        lastSpark = t;
-        var v = pts[(rnd() * pts.length) | 0];
-        if (v.x > 0 && v.x < W && v.y > 0 && v.y < H) sparks.push({ x: v.x, y: v.y, t0: t, size: 5 + rnd() * 9 });
-      }
-      sparks = sparks.filter(function (sp) {
-        var age = (t - sp.t0) / 1.3;
-        if (age >= 1) return false;
-        var sz = sp.size * Math.sin(age * Math.PI);
-        ctx.fillStyle = 'rgba(230,242,250,' + (0.9 * Math.sin(age * Math.PI)).toFixed(3) + ')';
-        ctx.beginPath();
-        ctx.moveTo(sp.x, sp.y - sz); ctx.lineTo(sp.x + sz * 0.18, sp.y - sz * 0.18); ctx.lineTo(sp.x + sz, sp.y);
-        ctx.lineTo(sp.x + sz * 0.18, sp.y + sz * 0.18); ctx.lineTo(sp.x, sp.y + sz); ctx.lineTo(sp.x - sz * 0.18, sp.y + sz * 0.18);
-        ctx.lineTo(sp.x - sz, sp.y); ctx.lineTo(sp.x - sz * 0.18, sp.y - sz * 0.18); ctx.closePath(); ctx.fill();
-        return true;
-      });
     };
 
     build();
