@@ -38,7 +38,7 @@ function start() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // fewer taps per pixel than the soft variant
   renderer.shadowMap.autoUpdate = false; // nothing in the scene moves (the camera does), so shadows are drawn once
   const canvas = renderer.domElement;
   canvas.className = 'car__canvas';
@@ -60,9 +60,7 @@ function start() {
   Object.assign(key.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2, near: 1, far: 16 });
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
   const back = new THREE.DirectionalLight(0xdfe9f2, 0.5); back.position.set(-4, 3, -6); scene.add(back);
-  // two low side rims that trace the shoulder line and the sills, so the body reads in depth against the dark
-  const rimL = new THREE.DirectionalLight(0xbcd2ff, 0.55); rimL.position.set(-7, 1.6, 3); scene.add(rimL);
-  const rimR = new THREE.DirectionalLight(0xffffff, 0.35); rimR.position.set(7, 1.2, -3); scene.add(rimR);
+
 
   scene.add(key);
   const pivot = new THREE.Group(); scene.add(pivot);
@@ -108,11 +106,12 @@ function start() {
     placeCamera(d, angle);
   }
 
-  let maxDpr = 1.5; // phones start here and step down if frames run slow
+  let maxDpr = lite ? 1.5 : 1.75; // starting sharpness; steps down on its own if frames run slow
+  let dropReflection = null;
   function size() {
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? maxDpr : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     fit();
@@ -167,17 +166,22 @@ function start() {
       angle += speed * dt;
     }
     render();
-    if (lite) watchSpeed(dt);
+    if (!dragging) watchSpeed(dt);
     const moving = dragging || Math.abs(speed - target) > 0.002 || target !== 0;
     if (moving && onScreen && !document.hidden) raf = requestAnimationFrame(tick);
   }
-  // if frames keep running slow on a phone, render a little smaller (never below 1x)
-  let slow = 0, frames = 0;
+  // If frames keep running slow on any device, lighten the load step by step until the spin is smooth:
+  // first the floor reflection goes, then the picture renders a little smaller (never below 1x).
+  let slow = 0, frames = 0, warm = 30;
   function watchSpeed(dt) {
-    if (maxDpr <= 1) return;
-    frames++; if (dt > 0.026) slow++;
-    if (frames >= 45) {
-      if (slow > 18) { maxDpr = Math.max(1, maxDpr - 0.25); size(); }
+    if (warm > 0) { warm--; return; } // ignore the first frames while everything settles
+    if (maxDpr <= 1 && !dropReflection) return;
+    frames++; if (dt > 0.022) slow++;
+    if (frames >= 40) {
+      if (slow > 12) {
+        if (dropReflection) dropReflection();
+        else { maxDpr = Math.max(1, maxDpr - 0.25); size(); }
+      }
       frames = 0; slow = 0;
     }
   }
@@ -264,7 +268,15 @@ function start() {
     holder.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = !o.material.transparent; } });
     const mirror = lite ? null : holder.clone(); // phones skip the reflection: it doubles the drawing
     if (mirror) {
-      mirror.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.renderOrder = 0; });
+      // the reflection is faded and upside down: plain standard materials (no clear coat, no flake) look the same there at half the cost
+      const cheap = new Map();
+      mirror.traverse((o) => {
+        o.castShadow = false; o.receiveShadow = false; o.renderOrder = 0;
+        if (!o.isMesh) return;
+        const m = o.material;
+        if (!cheap.has(m)) cheap.set(m, new THREE.MeshStandardMaterial({ color: m.color, metalness: m.metalness ?? 0, roughness: Math.max(m.roughness ?? 0.5, 0.2), emissive: m.emissive || 0x000000, emissiveIntensity: m.emissiveIntensity ?? 1, transparent: m.transparent, opacity: m.opacity }));
+        o.material = cheap.get(m);
+      });
       mirror.scale.y *= -1;
     }
     const fadeTex = radialTexture([[0, 'rgb(150,150,150)'], [0.16, 'rgb(190,190,190)'], [0.4, 'rgb(248,248,248)'], [0.55, 'rgb(255,255,255)']]);
@@ -276,7 +288,7 @@ function start() {
       blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     }));
     fade.rotation.x = -Math.PI / 2; fade.renderOrder = 1;
-    if (mirror) { pivot.add(mirror); scene.add(fade); }
+    if (mirror) { pivot.add(mirror); scene.add(fade); dropReflection = () => { mirror.visible = false; fade.visible = false; dropReflection = null; }; }
     holder.traverse((o) => { o.renderOrder = 2; });
     car.add(shadow);
     // and a wide, soft pool of shade around it, so the car sits on the floor rather than over it
@@ -329,7 +341,7 @@ normal = normalize(normal + flakeHash(floor(vFlakeP * 340.0)) * 0.025);`);
   bodyPaint.customProgramCacheKey = () => 'flake-paint';
   const bright = new THREE.MeshStandardMaterial({ color: 0xc3c9d0, metalness: 1, roughness: 0.3 });
   const darkWheel = new THREE.MeshStandardMaterial({ color: 0x30353c, metalness: 0.9, roughness: 0.26 }); // dark gunmetal wheels, glossy enough for the spokes to catch the light
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x050b14, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.72, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x050b14, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.72, envMapIntensity: 1.5 });
   const set = (m, props) => { Object.assign(m, props); m.needsUpdate = true; };
   car.traverse((o) => {
     if (!o.isMesh || !o.material) return;
@@ -411,6 +423,9 @@ function studio() {
   lamp(30, 0.35, 2.2, 14.9, 1.6, 0, 0, -Math.PI / 2);
   // tall corner strips, for highlights down the front and rear corners
   [[-10, -10], [10, -10], [-10, 10], [10, 10]].forEach(([x, z]) => lamp(0.9, 7, 3.0, x, 4.5, z, 0, Math.atan2(-x, -z)));
+  // low side strips: they trace the shoulder line and sills (in the reflections, so they cost nothing per frame)
+  lamp(14, 0.8, 3.4, -13, 1.2, 2, 0, Math.PI / 2);
+  lamp(14, 0.8, 2.2, 13, 1.0, -2, 0, -Math.PI / 2);
   // a faint grey floor, so the lower body and sills pick up a little light instead of going black
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ color: 0x15181d }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -1.9; env.add(floor);
