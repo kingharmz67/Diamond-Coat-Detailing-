@@ -17,7 +17,16 @@ function webglOK() {
   catch (e) { return false; }
 }
 
-if (stage && (posterMode || (!still.matches && !saveData && webglOK()))) start();
+// Phones and small or low-power devices get a lighter scene: no floor reflection and a lower resolution.
+const lite = !posterMode && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 700 || (navigator.hardwareConcurrency || 8) <= 4);
+
+// Start only once the page itself has loaded and the browser is idle, so the 3D set-up never stalls the
+// first paint or the first scroll. The poster shows meanwhile.
+function whenQuiet(fn) {
+  const idle = () => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 200));
+  if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true });
+}
+if (stage && (posterMode || (!still.matches && !saveData && webglOK()))) { if (posterMode) start(); else whenQuiet(start); }
 
 function start() {
   const toggle = document.querySelector('[data-car-toggle]');
@@ -30,6 +39,7 @@ function start() {
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false; // nothing in the scene moves (the camera does), so shadows are drawn once
   const canvas = renderer.domElement;
   canvas.className = 'car__canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -46,12 +56,12 @@ function start() {
   // and a faint rim from behind. The dark studio environment does the reflections.
   const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1.5, 8, 2.5);
   key.castShadow = true;
-  const sm = window.innerWidth < 700 ? 1024 : 2048; key.shadow.mapSize.set(sm, sm); // lighter on phones
+  const sm = lite ? 1024 : 2048; key.shadow.mapSize.set(sm, sm); // lighter on phones
   Object.assign(key.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2, near: 1, far: 16 });
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
-  scene.add(key);
   const back = new THREE.DirectionalLight(0xdfe9f2, 0.5); back.position.set(-4, 3, -6); scene.add(back);
 
+  scene.add(key);
   const pivot = new THREE.Group(); scene.add(pivot);
 
   // ---- Framing: fit the turning car tightly into whatever shape the stage is ----
@@ -69,8 +79,12 @@ function start() {
   }
   buildFitPoints();
   const tmp = new THREE.Vector3();
-  function placeCamera(d) {
-    camera.position.set(0, look.y + Math.sin(ELEV) * d, Math.cos(ELEV) * d);
+  // The car, its lights and its shadows stand still; the camera walks round it. On screen that reads as the
+  // car turning, but the shadows can be drawn once instead of every frame.
+  let camD = 9;
+  function placeCamera(d, a = 0) {
+    const r = Math.cos(ELEV) * d;
+    camera.position.set(-Math.sin(a) * r, look.y + Math.sin(ELEV) * d, Math.cos(a) * r);
     camera.lookAt(look);
     camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   }
@@ -87,16 +101,19 @@ function start() {
       look.y += ((yMax + yMin) / 2) * halfH * 0.9;
       d *= need;
     }
-    placeCamera(d);
+    camD = d;
+    placeCamera(d, angle);
   }
 
+  let maxDpr = 1.5; // phones start here and step down if frames run slow
   function size() {
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w < 600 ? 1.5 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? maxDpr : 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     fit();
+    renderer.shadowMap.needsUpdate = true;
     render();
   }
   new ResizeObserver(size).observe(stage);
@@ -147,11 +164,22 @@ function start() {
       angle += speed * dt;
     }
     render();
+    if (lite) watchSpeed(dt);
     const moving = dragging || Math.abs(speed - target) > 0.002 || target !== 0;
     if (moving && onScreen && !document.hidden) raf = requestAnimationFrame(tick);
   }
+  // if frames keep running slow on a phone, render a little smaller (never below 1x)
+  let slow = 0, frames = 0;
+  function watchSpeed(dt) {
+    if (maxDpr <= 1) return;
+    frames++; if (dt > 0.026) slow++;
+    if (frames >= 45) {
+      if (slow > 18) { maxDpr = Math.max(1, maxDpr - 0.25); size(); }
+      frames = 0; slow = 0;
+    }
+  }
   function render() {
-    pivot.rotation.y = angle;
+    placeCamera(camD, angle);
     renderer.render(scene, camera);
     placeHotspots();
   }
@@ -160,10 +188,11 @@ function start() {
   // Each one is a link to that job on the services page; pointing at one stops the car so it's easy to click.
   // Kept out of the tab order and hidden from screen readers: the same links are in the list of jobs below.
   const HOTS = [
-    { text: 'Machine polish', at: 'bonnet', n: [0, 0.55, -0.84], href: 'services.html#polish' },
-    { text: 'Hand wash, wheels too', at: 'wheel', n: [-1, 0, 0], href: 'services.html#exterior' },
-    { text: 'Interior vacuum & shampoo', at: 'cabin', n: [0.9, 0.45, 0], href: 'services.html#interior' },
-    { text: 'Clay bar & hand wax', at: 'rear', n: [0, 0.6, 0.8], href: 'services.html#clay-bar' },
+    // p: where it sits on the body, measured once from the model (so phones don't have to ray-cast it)
+    { text: 'Machine polish', p: [0, 0.6628, -1.44], n: [0, 0.55, -0.84], href: 'services.html#polish' },
+    { text: 'Hand wash, wheels too', p: [-0.7768, 0.3159, -1.0193], n: [-1, 0, 0], href: 'services.html#exterior' },
+    { text: 'Interior vacuum & shampoo', p: [0.3386, 0.7854, 0.24], n: [0.55, 0.83, 0], href: 'services.html#interior' },
+    { text: 'Clay bar & hand wax', p: [0, 0.8458, 1.6], n: [0, 0.6, 0.8], href: 'services.html#clay-bar' },
   ];
   let overHot = 0; // how many hotspots the pointer is on
   const layer = document.createElement('div');
@@ -176,17 +205,18 @@ function start() {
     h.el.innerHTML = '<span class="hot__dot"></span><span class="hot__label"></span>';
     h.el.lastChild.textContent = h.text;
     h.normal = new THREE.Vector3().fromArray(h.n).normalize();
+    h.point = new THREE.Vector3().fromArray(h.p);
     layer.appendChild(h.el);
   });
-  const wn = new THREE.Vector3(), wp = new THREE.Vector3(), toCam = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  const wn = new THREE.Vector3(), wp = new THREE.Vector3(), toCam = new THREE.Vector3();
   let hotsReady = false;
   function placeHotspots() {
     if (!hotsReady) return;
     const w = stage.clientWidth, h = stage.clientHeight;
     HOTS.forEach((hs) => {
       if (!hs.point) { hs.el.classList.remove('is-on'); return; }
-      wp.copy(hs.point).applyAxisAngle(Y, angle);
-      wn.copy(hs.normal).applyAxisAngle(Y, angle);
+      wp.copy(hs.point);
+      wn.copy(hs.normal);
       toCam.copy(camera.position).sub(wp).normalize();
       const f = wn.dot(toCam);
       wp.project(camera);
@@ -201,8 +231,9 @@ function start() {
 
   // ---- Load the car ----
   const loader = new GLTFLoader();
+  if (MeshoptDecoder.useWorkers) MeshoptDecoder.useWorkers(2); // unpack the model off the main thread
   loader.setMeshoptDecoder(MeshoptDecoder);
-  loader.load('models/car.glb', (gltf) => {
+  loader.load('models/car.glb', async (gltf) => {
     const car = gltf.scene;
     paint(car);
 
@@ -228,10 +259,11 @@ function start() {
     // A glossy showroom floor: the car mirrored underneath, then wiped back toward the page with
     // distance, so it reads as a reflection on polished concrete rather than a stand.
     holder.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = !o.material.transparent; } });
-    const mirror = holder.clone();
-    mirror.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
-    mirror.scale.y *= -1;
-    mirror.traverse((o) => { o.renderOrder = 0; });
+    const mirror = lite ? null : holder.clone(); // phones skip the reflection: it doubles the drawing
+    if (mirror) {
+      mirror.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.renderOrder = 0; });
+      mirror.scale.y *= -1;
+    }
     const fadeTex = radialTexture([[0, 'rgb(150,150,150)'], [0.16, 'rgb(190,190,190)'], [0.4, 'rgb(248,248,248)'], [0.55, 'rgb(255,255,255)']]);
     fadeTex.colorSpace = THREE.NoColorSpace; // an alpha map: grey level = how much of the reflection is wiped
     const fade = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshBasicMaterial({
@@ -241,7 +273,7 @@ function start() {
       blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     }));
     fade.rotation.x = -Math.PI / 2; fade.renderOrder = 1;
-    pivot.add(mirror); scene.add(fade);
+    if (mirror) { pivot.add(mirror); scene.add(fade); }
     holder.traverse((o) => { o.renderOrder = 2; });
     car.add(shadow);
     // and a wide, soft pool of shade around it, so the car sits on the floor rather than over it
@@ -260,19 +292,8 @@ function start() {
     carTop = s.y * scale; carRadius = Math.hypot(s.x, s.z) * scale / 2;
     buildFitPoints();
 
-    // find each hotspot's spot on the body by casting rays at the car
-    pivot.rotation.y = 0; pivot.updateMatrixWorld(true);
-    const body = [];
-    car.traverse((o) => { if (o.isMesh && o !== shadow) body.push(o); });
-    const ray = new THREE.Raycaster();
-    const L = 4.0, W = s.x * scale, H = carTop;
-    const hit = (from, dir) => { ray.set(from, dir.normalize()); const r = ray.intersectObjects(body, false)[0]; return r ? r.point.clone() : null; };
-    const down = new THREE.Vector3(0, -1, 0);
-    HOTS[0].point = hit(new THREE.Vector3(0, H + 2, -L * 0.36), down.clone());
-    const wheel = car.getObjectByName('wheel_fl');
-    if (wheel) { const wpos = new THREE.Vector3(); wheel.getWorldPosition(wpos); HOTS[1].point = hit(new THREE.Vector3(-W - 2, wpos.y, wpos.z), new THREE.Vector3(1, 0, 0)); }
-    HOTS[2].point = hit(new THREE.Vector3(W + 2, H * 0.78, L * 0.02), new THREE.Vector3(-1, 0, 0));
-    HOTS[3].point = hit(new THREE.Vector3(0, H + 2, L * 0.4), down.clone());
+    // prepare every shader before the first frame, so the car fades in without a stall
+    try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (e) { /* compiles on first frame instead */ }
     if (!posterMode) { stage.appendChild(layer); hotsReady = true; }
 
     size();
