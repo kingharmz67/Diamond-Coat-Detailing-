@@ -147,7 +147,7 @@
       var lab = btn.querySelector('.btn__label');
       var num = btn.querySelector('.btn__num');
       var note = document.getElementById(btn.dataset.note || 'sr-status');
-      var desktopLabel = 'Text Jack: ' + PHONE_DISPLAY;
+      var desktopLabel = 'Text us: ' + PHONE_DISPLAY;
       if (lab) lab.textContent = desktopLabel;
       if (num) num.hidden = true;
       btn.setAttribute('title', 'Copy ' + PHONE_DISPLAY + ' to text from your phone');
@@ -397,7 +397,7 @@
         p.z = (Math.sin(p.x * 0.009 + t * 0.55 + p.p) + Math.cos(p.y * 0.011 - t * 0.46 + p.q)) * amp * 0.5;
       }
       ctx.lineWidth = 0.6;
-      ctx.strokeStyle = 'rgba(97,163,205,0.09)';
+      ctx.strokeStyle = 'rgba(96,152,250,0.08)';
       for (k = 0; k < tris.length; k++) {
         var A = pts[tris[k][0]], B = pts[tris[k][1]], C = pts[tris[k][2]];
         var ux = B.x - A.x, uy = B.y - A.y, uz = B.z - A.z, vx = C.x - A.x, vy = C.y - A.y, vz = C.z - A.z;
@@ -410,7 +410,7 @@
         // a soft band of light rolls diagonally across the whole field every few seconds
         var cx = (A.x + B.x + C.x) / 3, cy = (A.y + B.y + C.y) / 3;
         var band = 0.5 + 0.5 * Math.sin((cx + cy * 0.55) * 0.0055 - t * 0.85); band = band * band * band * band;
-        var r = 11 + 12 * lit + 50 * spec + 7 * band, g = 22 + 30 * lit + 80 * spec + 14 * band, bl = 39 + 54 * lit + 96 * spec + 26 * band;
+        var r = 7 + 9 * lit + 48 * spec + 6 * band, g = 12 + 26 * lit + 76 * spec + 13 * band, bl = 24 + 66 * lit + 100 * spec + 30 * band;
         ctx.fillStyle = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (bl | 0) + ')';
         ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(C.x, C.y); ctx.closePath();
         ctx.fill(); ctx.stroke();
@@ -559,31 +559,59 @@
     window.addEventListener('resize', pMeasure);
   }
 
-  /* ---------- The phone: the example text types itself out when it comes into view ---------- */
-  document.querySelectorAll('.phone').forEach(function (phone) {
-    var bubble = phone.querySelector('[data-type]');
-    if (!bubble || still() || !('IntersectionObserver' in window)) return;
-    var later = Array.prototype.slice.call(phone.querySelectorAll('.bubble--photo, .phone__meta'));
-    var text = bubble.textContent;
-    later.forEach(function (el) { el.classList.add('is-later'); });
-    var lock = function () { bubble.style.width = ''; bubble.style.minHeight = ''; bubble.textContent = text; var w = bubble.offsetWidth, h = bubble.offsetHeight; bubble.style.width = w + 'px'; bubble.style.minHeight = h + 'px'; };
+  /* ---------- The phone: a two-way text conversation plays out when it comes into view ----------
+     The customer's messages type themselves out; each reply shows a typing indicator first.
+     Every bubble keeps its place in the layout from the start, so nothing jumps. */
+  document.querySelectorAll('[data-thread]').forEach(function (thread) {
+    var bubbles = Array.prototype.slice.call(thread.querySelectorAll('.bubble'));
+    if (!bubbles.length || still() || !('IntersectionObserver' in window)) return;
+    var texts = bubbles.map(function (b) { return b.textContent; });
+    var lock = function () {
+      bubbles.forEach(function (b, i) {
+        if (!b.classList.contains('bubble--out') || b.classList.contains('is-done')) return;
+        var shown = b.textContent;
+        b.style.width = ''; b.style.minHeight = ''; b.textContent = texts[i];
+        b.style.width = b.offsetWidth + 'px'; b.style.minHeight = b.offsetHeight + 'px';
+        b.textContent = shown;
+      });
+    };
+    bubbles.forEach(function (b) { b.classList.add('is-waiting'); if (b.classList.contains('bubble--out')) b.textContent = ''; });
     lock();
-    bubble.textContent = '';
+    window.addEventListener('resize', lock);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(lock);
+    var play = function (i) {
+      if (i >= bubbles.length) return;
+      var b = bubbles[i];
+      if (b.classList.contains('bubble--out')) {
+        b.classList.remove('is-waiting');
+        b.classList.add('is-typing');
+        var n = 0, text = texts[i];
+        var step = function () {
+          n += 1 + (Math.random() < 0.3 ? 1 : 0);
+          b.textContent = text.slice(0, n);
+          if (n < text.length) { setTimeout(step, 22 + Math.random() * 36); return; }
+          b.classList.remove('is-typing');
+          b.classList.add('is-done');
+          b.style.width = ''; b.style.minHeight = '';
+          setTimeout(function () { play(i + 1); }, 650);
+        };
+        setTimeout(step, 250);
+      } else {
+        b.classList.add('is-dots');
+        b.classList.remove('is-waiting');
+        setTimeout(function () {
+          b.classList.remove('is-dots');
+          b.classList.add('is-done');
+          setTimeout(function () { play(i + 1); }, 900);
+        }, 1300);
+      }
+    };
     var tio = new IntersectionObserver(function (en) {
       if (!en[0].isIntersecting) return;
       tio.disconnect();
-      bubble.classList.add('is-typing');
-      var n = 0;
-      var step = function () {
-        n += 1 + (Math.random() < 0.3 ? 1 : 0);
-        bubble.textContent = text.slice(0, n);
-        if (n < text.length) { setTimeout(step, 22 + Math.random() * 40); return; }
-        bubble.classList.remove('is-typing');
-        later.forEach(function (el, i) { setTimeout(function () { el.classList.add('is-in'); }, 250 + i * 350); });
-      };
-      setTimeout(step, 500);
+      setTimeout(function () { play(0); }, 400);
     }, { threshold: 0.45 });
-    tio.observe(phone);
+    tio.observe(thread);
   });
 
   /* ---------- Footer year ---------- */
